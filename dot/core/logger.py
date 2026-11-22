@@ -1,4 +1,4 @@
-"""SQLite-backed access history."""
+"""SQLite-backed access history with a small forward-compatible migration."""
 
 import os
 import sqlite3
@@ -14,8 +14,6 @@ class Logger:
         self.init_db()
 
     def _connect(self):
-        # A short busy timeout helps when the web panel and monitor access the
-        # database around the same time.
         return sqlite3.connect(self.db_path, timeout=5)
 
     def init_db(self):
@@ -33,6 +31,19 @@ class Logger:
                     )
                     """
                 )
+                # Databases created by older versions may not have had a PID
+                # column. CREATE TABLE IF NOT EXISTS does not alter such tables
+                columns = {
+                    row[1] for row in connection.execute(
+                        "PRAGMA table_info(access_log)"
+                    ).fetchall()
+                }
+                if "pid" not in columns:
+                    connection.execute("ALTER TABLE access_log ADD COLUMN pid INTEGER")
+                if "duration" not in columns:
+                    connection.execute(
+                        "ALTER TABLE access_log ADD COLUMN duration INTEGER DEFAULT 0"
+                    )
 
     def log_access(self, device, process, pid, duration=0):
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
