@@ -266,21 +266,44 @@ class Watcher:
             ):
                 clients_by_id[str(item["id"])] = item
 
-        source_ids = set()
+                source_ids = set()
         target_role = source_role.casefold()
+
         for node_id, node in nodes_by_id.items():
             props = self._props(node)
+
             media_class = props.get("media.class")
             role = str(props.get("media.role", "")).casefold()
-            v4l2_path = str(props.get("api.v4l2.path", props.get("object.path", "")))
+            v4l2_path = str(
+                props.get("api.v4l2.path", props.get("object.path", ""))
+            )
+
+            node_name = str(props.get("node.name", "")).casefold()
+            media_name = str(props.get("media.name", "")).casefold()
+
             is_source = media_class == "Video/Source"
-            if not is_source:
-                continue
-            if role == target_role:
+
+            # Standard PipeWire camera/screen source
+            if is_source and role == target_role:
                 source_ids.add(node_id)
-            elif target_role == "camera" and v4l2_path.startswith("/dev/video"):
-                # Some V4L2 source nodes omit media.role but still expose their
-                # device path. This is a safe camera-only fallback
+
+            # Camera fallback for V4L2 devices without media.role
+            elif (
+                target_role == "camera"
+                and is_source
+                and v4l2_path.startswith("/dev/video")
+            ):
+                source_ids.add(node_id)
+
+            # GNOME screen sharing appears as:
+            # Stream/Output/Video -> Stream/Input/Video
+            # instead of Video/Source with media.role=Screen
+            elif (
+                target_role == "screen"
+                and media_class == "Stream/Output/Video"
+                and node_name == "gnome-shell"
+                and media_name == "meta-screen-cast-src"
+            ):
                 source_ids.add(node_id)
 
         # A stream can advertise its role directly even if the source node is
