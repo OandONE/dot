@@ -36,7 +36,13 @@ class DotIndicator:
             AppIndicator.IndicatorCategory.APPLICATION_STATUS
         )
         
-        self.indicator.set_icon_full(self.create_icon("idle"), "Dot")
+        self.assets_dir = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "assets"
+        )
+
+        self.indicator.set_icon_theme_path(self.assets_dir)
+        self.indicator.set_icon_full(self.create_icon(), "Dot")
         self.indicator.set_status(AppIndicator.IndicatorStatus.ACTIVE)
         
         self.menu = Gtk.Menu()
@@ -78,32 +84,29 @@ class DotIndicator:
 
         GLib.timeout_add(1000, self.update)
     
-    def create_icon(self, status):
-        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        assets_dir = os.path.join(base_dir, "assets")
-        
-        if status == 'active' and self.watcher:
-            if self.watcher.active_devices.get('screenshare') and not any([
-                self.watcher.active_devices.get('camera'),
-                self.watcher.active_devices.get('microphone')
-            ]):
-                return os.path.join(assets_dir, 'dot-screen.svg')
-            elif self.watcher.active_devices.get('camera'):
-                return os.path.join(assets_dir, 'dot-cam.svg')
-            elif self.watcher.active_devices.get('microphone'):
-                return os.path.join(assets_dir, 'dot-mic.svg')
-            elif self.watcher.active_devices.get('screenshare'):
-                return os.path.join(assets_dir, 'dot-screen.svg')
-        
+    def create_icon(self, status=None):
+        active = self.watcher.active_devices if self.watcher else {}
+
+        active_types = [
+            device
+            for device in ("camera", "microphone", "screenshare")
+            if active.get(device)
+        ]
+
+        if len(active_types) > 1:
+            return "dot-multiple"
+
+        if not active_types:
+            return "dot-idle"
+
         icon_map = {
-            'idle': 'dot-idle.svg',
-            'active': 'dot-mic.svg',
-            'multiple': 'dot-multiple.svg'
+            "camera": "dot-cam",
+            "microphone": "dot-mic",
+            "screenshare": "dot-screen",
         }
-        
-        filename = icon_map.get(status, 'dot-idle.svg')
-        return os.path.join(assets_dir, filename)
-    
+
+        return icon_map[active_types[0]]
+
     def kill_all_devices(self):
         subprocess.run(['fuser', '-k', '/dev/video0'])
         subprocess.run(['fuser', '-k', '/dev/snd/pcmC0D0c'])
