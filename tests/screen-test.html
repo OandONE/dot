@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dot | Screen Share Test</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            font-family: system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #eef2ff, #f8fafc);
+            color: #1e293b;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 620px;
+            padding: 36px;
+            text-align: center;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 20px;
+            box-shadow: 0 15px 45px rgba(15, 23, 42, 0.08);
+        }
+
+        .icon {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #eef2ff;
+            border-radius: 18px;
+            font-size: 30px;
+        }
+
+        h1 {
+            margin: 0 0 10px;
+            font-size: 25px;
+        }
+
+        .description {
+            margin: 0 auto 26px;
+            max-width: 430px;
+            color: #64748b;
+            line-height: 1.7;
+            font-size: 14px;
+        }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 15px;
+            margin-bottom: 24px;
+            border-radius: 30px;
+            background: #f1f5f9;
+            color: #64748b;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #94a3b8;
+        }
+
+        .status.active {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .status.active .status-dot {
+            background: #22c55e;
+        }
+
+        .status.error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .status.error .status-dot {
+            background: #ef4444;
+        }
+
+        .buttons {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 22px;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s ease;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        #start {
+            background: #4f46e5;
+            color: white;
+        }
+
+        #start:hover:not(:disabled) {
+            background: #4338ca;
+        }
+
+        #stop {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        #stop:hover:not(:disabled) {
+            background: #fecaca;
+        }
+
+        .preview-container {
+            margin-top: 28px;
+            display: none;
+        }
+
+        .preview-container.visible {
+            display: block;
+        }
+
+        video {
+            width: 100%;
+            max-height: 320px;
+            object-fit: contain;
+            background: #0f172a;
+            border-radius: 12px;
+        }
+
+        .preview-label {
+            margin: 0 0 10px;
+            text-align: left;
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .footer {
+            margin-top: 26px;
+            padding-top: 18px;
+            border-top: 1px solid #e2e8f0;
+            color: #94a3b8;
+            font-size: 12px;
+        }
+
+        @media (max-width: 480px) {
+            .card {
+                padding: 26px 20px;
+            }
+
+            h1 {
+                font-size: 21px;
+            }
+
+            button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="card">
+        <div class="icon">🖥️</div>
+
+        <h1>Dot Screen Share Test</h1>
+
+        <p class="description">
+            Use this page to test whether Dot can detect
+            screen-sharing activity through PipeWire.
+        </p>
+
+        <div class="status" id="status">
+            <span class="status-dot"></span>
+            <span id="statusText">Not sharing</span>
+        </div>
+
+        <div class="buttons">
+            <button id="start">
+                Start Screen Sharing
+            </button>
+
+            <button id="stop" disabled>
+                Stop Sharing
+            </button>
+        </div>
+
+        <div class="preview-container" id="previewContainer">
+            <p class="preview-label">SCREEN PREVIEW</p>
+            <video id="preview" autoplay playsinline></video>
+        </div>
+
+        <div class="footer">
+            Dot Privacy Indicator · Local Screen Share Test
+        </div>
+    </main>
+
+    <script>
+        const startButton = document.getElementById("start");
+        const stopButton = document.getElementById("stop");
+        const preview = document.getElementById("preview");
+        const previewContainer = document.getElementById("previewContainer");
+        const status = document.getElementById("status");
+        const statusText = document.getElementById("statusText");
+
+        let stream = null;
+
+        function setStatus(message, state = "") {
+            statusText.textContent = message;
+            status.className = "status";
+
+            if (state) {
+                status.classList.add(state);
+            }
+        }
+
+        async function startSharing() {
+            if (!navigator.mediaDevices?.getDisplayMedia) {
+                setStatus("Screen sharing is not supported", "error");
+                return;
+            }
+
+            try {
+                stream = await navigator.mediaDevices.getDisplayMedia({
+                    video: true,
+                    audio: false
+                });
+
+                preview.srcObject = stream;
+                previewContainer.classList.add("visible");
+
+                setStatus("Screen sharing is active", "active");
+
+                startButton.disabled = true;
+                stopButton.disabled = false;
+
+                stream.getVideoTracks()[0].addEventListener(
+                    "ended",
+                    stopSharing
+                );
+
+            } catch (error) {
+                setStatus(
+                    error.name === "NotAllowedError"
+                        ? "Screen sharing permission denied"
+                        : "Could not start screen sharing",
+                    "error"
+                );
+
+                console.error("Screen share error:", error);
+            }
+        }
+
+        function stopSharing() {
+            const currentStream = stream;
+            stream = null;
+
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+            }
+
+            preview.srcObject = null;
+            previewContainer.classList.remove("visible");
+
+            setStatus("Not sharing");
+
+            startButton.disabled = false;
+            stopButton.disabled = true;
+        }
+
+        startButton.addEventListener("click", startSharing);
+        stopButton.addEventListener("click", stopSharing);
+    </script>
+</body>
+</html>
