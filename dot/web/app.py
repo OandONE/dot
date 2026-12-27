@@ -6,9 +6,19 @@ import os
 import subprocess
 import time
 import threading
-import json
+import glob
+import sys
+
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+from core.config import load_config
+from core.watcher import Watcher
 
 app = Flask(__name__)
+status_watcher = None
+status_lock = threading.Lock()
 
 DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'data', 'dot.db')
 
@@ -133,29 +143,16 @@ HTML_TEMPLATE = """
 
 
 def get_status():
-    status = {"camera": False, "microphone": False, "screenshare": False}   # <-- جدید
-    try:
-        result = subprocess.run(['fuser', '/dev/video0'], capture_output=True, text=True)
-        if result.stdout.strip():
-            status['camera'] = True
-    except: pass
-    try:
-        result = subprocess.run(['fuser', '/dev/snd/pcmC0D0c'], capture_output=True, text=True)
-        if result.stdout.strip():
-            status['microphone'] = True
-    except: pass
-    try:
-        result = subprocess.run(['pw-dump'], capture_output=True, text=True, timeout=3)
-        if result.returncode == 0:
-            data = json.loads(result.stdout)
-            for obj in data:
-                props = obj.get("info", {}).get("props", {})
-                media_class = props.get("media.class", "")
-                if media_class in ("Stream/Output/Video", "Stream/Input/Video"):
-                    status['screenshare'] = True
-                    break
-    except: pass
-    return status
+    global status_watcher
+    with status_lock:
+        if status_watcher is None:
+            status_watcher = Watcher(load_config())
+
+        status_watcher.check_all(notify=False)
+        return {
+            device: bool(status_watcher.active_devices.get(device))
+            for device in ("camera", "microphone", "screenshare")
+        }
 
 
 def get_history(limit=10):
@@ -185,8 +182,10 @@ def index():
 
 @app.route('/api/kill')
 def api_kill():
-    subprocess.run(['fuser', '-k', '/dev/video0'])
-    subprocess.run(['fuser', '-k', '/dev/snd/pcmC0D0c'])
+    for device_path in glob.glob('/dev/video*'):
+        subprocess.run(['fuser', '-k', device_path], check=False)
+    for device_path in glob.glob('/dev/snd/pcm*C*D*c'):
+        subprocess.run(['fuser', '-k', device_path], check=False)
     return jsonify({"status": "ok", "message": "All apps killed"})
 
 

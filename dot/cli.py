@@ -12,6 +12,9 @@ from core.watcher import Watcher
 from desktop import get_desktop_backend
 
 
+DOT_BASE = os.path.dirname(os.path.abspath(__file__))
+
+
 def print_help():
     print("""
 🟢 Dot - Privacy Indicator CLI
@@ -37,7 +40,7 @@ Commands:
 def start_gui():
     subprocess.run([
         sys.executable,
-        "/opt/dot/main.py"
+        os.path.join(DOT_BASE, "main.py")
     ])
 
 
@@ -157,7 +160,7 @@ def kill_all(device=None):
 
 
 def show_history():
-    db_path = "/opt/dot/data/dot.db"
+    db_path = os.path.join(DOT_BASE, "data", "dot.db")
 
     if os.path.exists(db_path):
         subprocess.run([
@@ -184,7 +187,7 @@ def show_history():
 def open_settings():
     subprocess.run([
         sys.executable,
-        "/opt/dot/show_window.py",
+        os.path.join(DOT_BASE, "show_window.py"),
         "settings"
     ])
 
@@ -216,7 +219,7 @@ def start_web():
 
     subprocess.run([
         sys.executable,
-        "/opt/dot/web/app.py"
+        os.path.join(DOT_BASE, "web", "app.py")
     ])
 
 
