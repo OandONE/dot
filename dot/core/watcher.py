@@ -254,6 +254,7 @@ class Watcher:
         """Return client processes linked to a Video/Source of source_role"""
         nodes_by_id = {}
         clients_by_id = {}
+        source_ids = set()
         for item in data:
             if not isinstance(item, dict) or item.get("id") is None:
                 continue
@@ -266,7 +267,6 @@ class Watcher:
             ):
                 clients_by_id[str(item["id"])] = item
 
-                source_ids = set()
         target_role = source_role.casefold()
 
         for node_id, node in nodes_by_id.items():

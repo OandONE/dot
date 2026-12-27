@@ -137,6 +137,19 @@ class PipeWireVideoClassificationTests(unittest.TestCase):
         result = self.watcher._linked_video_consumers(payload, "Camera")
         self.assertEqual(result[0]["pid"], "9876")
 
+    def test_linked_video_source_without_any_client_is_safe(self):
+        payload = [
+            pipewire_object(10, "Node", {
+                "media.class": "Video/Source",
+                "api.v4l2.path": "/dev/video2",
+            }),
+        ]
+
+        self.assertEqual(
+            self.watcher._linked_video_consumers(payload, "Camera"),
+            [],
+        )
+
     def test_stop_event_keeps_original_process_name_for_history_and_notification(self):
         from datetime import datetime, timedelta
 
